@@ -22,9 +22,11 @@ What it does:
   Apple's heap at boot, after the import and at each tick; `RainbOS\hello.txt` is read through Apple's file layer.
   Apple's minis came with CF Microdrives, so Seagate's `ST` models count as hard disks beside the 4G's list.
 - **About.** The Version row reads `RainbOS <version>` in place of Apple's `1.4.1`.
-
-Not in this core yet: the 4G core's fixes for Apple's bugs (shuffle, the WAV early stop, long audiobooks, the Now
-Playing list, the EQ pre-cut and the fast EQ). Ticket 0229 ports each with its test.
+- **The 4G core's fixes for Apple's bugs** (ticket 0229), each bug found in 1.4.1's code and each fix's test failing
+  on stock 1.4.1: the two shuffle fixes and the WAV fix, rewritten in place; the long audiobook fixes in `hooks.S`;
+  the Now Playing list's trimmed order caches in `now_playing.c`; the EQ pre-cut and the fast EQ in `eq.c` and
+  `eqfast.S`. Each is described in rainbos-4g's core/README.md; `build.py` gives 1.4.1's sites and the SHA-256 of
+  the stock bytes each replaces.
 
 ## Build and test
 
@@ -36,11 +38,12 @@ python3 core/area.py --stock $S --patch build/core/rainbos-core.json --out build
 python3 tools/regress.py        # every test below
 ```
 
-`build.py` compiles `core.c`, `list.c`, `crash.c`, `audio.c`, `hooks.S` and `crash.S` with the flags and the
+`build.py` compiles `core.c`, `eq.c`, `list.c`, `now_playing.c`, `crash.c`, `audio.c`, `hooks.S`, `eqfast.S` and
+`crash.S` with the flags and the
 ARMv4T check from rainbos-tools' `toolchain.py`, links them with `ld.lld` at `0x33ec4c`, 12 bytes past the end of
 1.4.1's `osos` as the 4G core sits past 3.1.1's, and writes `build/core/rainbos-core.json`, a patch in the
 installer's format. Each hook write carries the SHA-256 of the stock instruction it replaces, so the patch holds no
-Apple bytes; `--stock` also checks every site against the stock binary. The core is 37,456 bytes, so `osos` outgrows
+Apple bytes; `--stock` also checks every site against the stock binary. The core is 41,608 bytes, so `osos` outgrows
 the 448 bytes before `aupd`, and `aupd` moves to `0x34f600`, where it leaves 50,112 bytes for `osos` to grow
 (docs/research/mini-2g-firmware-layout.md). `--version` takes up to 3 characters: on the mini's row "RainbOS 0.1"
 leaves the label "Version" whole and "RainbOS 1.10" cuts it to "Vers…".
@@ -61,8 +64,14 @@ They need Apple's firmware outside this repository, rainbow-emu, and rainbos-too
 | `test_memory.py` | flash and a hard disk named in the report, Apple's cache left as it is, in safe boot too | 5 s |
 | `test_report.py` | the report's tick during playback: every track plays, a pause and resume at the tick are honoured, no write powers the disk on while music plays | 55 s |
 | `test_usb.py` | a USB connection as on stock, before and during playback, and extensions closing their files before disk mode unmounts | 55 s |
+| `test_shuffle.py` | Bug 3's album shuffle loses 8 of 40 songs on stock and plays each once with the core; a seed of 0 plays a word past the list on stock and not with the core; Songs and Albums shuffle as on stock. Needs rainbow-emu's `break_log` example | 1 min |
+| `test_eq.py` | Dance and R & B clip on stock and not with the core; every preset keeps the shape of the filters Apple's EQ block holds, lowered by their peak; stock stops each WAV song 1,152 frames early and the core plays them, sample for sample | 4 min |
+| `test_eq_speed.py` | the fast EQ plays Apple's samples for Off, Bass Booster, Classical and R & B, clamps as Apple does, and falls back to SDRAM; it saves 1.0 to 1.7 million CPU instructions a second, counted by `research/0229-eq-cost`'s probe | 3 min |
+| `test_audiobooks.py` | the long audiobook fixes against stock 1.4.1, as on the 4G: version 1 books, bookmarks, a resume near the end, scrubbing, reopening, switching books, chapters at timescale 44,100 and past the 127th, Play Counts | 10 min |
+| `test_now_playing_list.py` | 20 bytes a track less in Shuffle Songs and 16 in order than Apple's list functions, and Previous, Next and Repeat as without the fix | 3 min |
 
-The 4G core's other suites test the fixes ticket 0229 ports, or extensions not yet built for the mini.
+The 4G core's other suites need extensions not yet built for the mini: `test_ext_memory.py`, and the Custom EQ runs
+of `test_eq_speed.py` and the Up Next run of `test_now_playing_list.py`.
 
 ## Where it runs
 
@@ -81,6 +90,7 @@ The 4G core's other suites test the fixes ticket 0229 ports, or extensions not y
 | `0x78f8c` | `ldr r4, [r5, #0x20]` | the interface task's event loop receives an event | `core_event` |
 | `0x8fc08` | `mov r1, #0x80000001` | the script engine looks up a global ID it does not know (`b`) | `core_function_object` |
 | `0x71c54` | `ldr r0, [sp, #4]` | the resource lookup's exit | `core_resource` |
+| `0xfc8d0` | `mov r0, #1` | the EQ loader, on the COP, before it marks the block ready | `core_eq_precut` |
 | `0xd8b30` | `mov r4, r0` | Apple's Artists count | `core_artists_recount` |
 | `0x72c80` | `mov r2, #0xff` | About has formatted Apple's version | `core_about_version` |
 | `0x10cb18` | `mov r4, r0` | the DSP chain has run the EQ on an output slot | `core_audio` |
@@ -97,7 +107,8 @@ four screens' on-enter handlers); the view, string, menu and Settings IDs are th
 The mini's PP5022 has 128 KiB of fast RAM. A run that filled it with `0xa5` before the first instruction and dumped
 it after the menus and 8 s each of MP3, AAC and WAV playback found 16,084 bytes from `0x4001747c` to `0x4001b350`
 never written, among other ranges (docs/research/mini-2g-core-address-map.md). The crash record takes its top 336
-bytes, `0x4001b200` to `0x4001b350`; the list-keys test's probe uses a mailbox at `0x4001b100`. The core uses no other
+bytes, `0x4001b200` to `0x4001b350`; the list-keys test's probe uses a mailbox at `0x4001b100`. The fast EQ writes its
+filter passes over Apple's EQ code where the boot copies it, `0x40000334` and `0x400008cc`. The core uses no other
 fast RAM. 3.1.1's home for the record, `0x40015200`, is inside a block 1.4.1 zero-fills.
 
 ## The crash screen

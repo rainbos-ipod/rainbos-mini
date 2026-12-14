@@ -15,8 +15,17 @@ yet. The installer takes a mini from ticket 0184 on.
   restarting over and over.
 - **About** reads RainbOS and its version, such as RainbOS 0.1, where Apple's says 1.4.1.
 
-Apple's bugs that RainbOS fixes on the 4G mono come to the mini in the next release (ticket 0229), and the features
-after that (tickets 0230 to 0232).
+- **Fixes for Apple's bugs**, the 4G mono's, each found in 1.4.1 too (ticket 0229):
+  - Shuffle by album no longer plays some songs twice and loses others, and a timer read of 0 at start-up no longer
+    makes shuffle play a word past the end of the list.
+  - WAV tracks play to their end; Apple stops each one 1,152 frames, 26 ms, early.
+  - The EQ presets no longer clip: each preset that boosts is lowered by its peak, and the EQ costs the CPU about
+    1.6 million fewer instructions a second.
+  - Long audiobooks: books with a version 1 `mdhd` play, seeks and bookmarks land where they should, chapter times
+    are right at any timescale, Next reaches chapters past the 127th, and a book resumed near its end plays to it.
+  - The Now Playing list costs 20 bytes a track less in Shuffle Songs, so large libraries keep more heap.
+
+The features come after that (tickets 0230 to 0232).
 
 # For developers
 
@@ -78,6 +87,8 @@ build of rainbow-emu (`cargo build --release`), and rainbos-tools with testlib b
 | `RAINBOS_TOOLS` | `rainbos-tools` beside this repository; testlib is its `testlib/target/release/testlib` |
 | `RAINBOW_EMU` | `rainbow-emu/target/release/rainbow-emu` beside this repository |
 | `RAINBOW_STOCK` | `~/ipod-research/mini-2g/stock/Firmware-7.2.6.1` |
+| `RAINBOW_BREAK_LOG` | `rainbow-emu/target/release/examples/break_log` beside this repository, for `test_shuffle.py` |
+| `RAINBOW_EQ_COST` | `research/0229-eq-cost/probe/target/release/eq-cost`, for `test_eq_speed.py`'s count |
 
 ```sh
 python3 core/test_e2e.py          # the core and extensions booted end to end

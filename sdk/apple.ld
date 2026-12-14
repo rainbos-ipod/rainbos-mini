@@ -38,6 +38,20 @@ apple_find_global    = 0x8fc5c;  /* (scope, tagged ID, &slot): slot holds nil fi
                                     bit 0 set */
 apple_call           = 0x124fe0; /* (scope, [function + 0x34], nargs, argv, &result) runs a script function */
 
+/* Script IDs extensions use, ticket 0231. A script's functions and globals are numbered per build, so each
+   model's numbers are its own; extensions write APPLE_LD(name) for them. */
+apple_global_controller      = 0x8a9;  /* G[0x8a9], the screen controller */
+apple_global_list            = 0x8aa;  /* G[0x8aa], the list */
+apple_global_browse          = 0x8b9;  /* G[0x8b9], the browse object */
+apple_function_default_keys  = 0x70a;  /* restores Play/Pause's default keys */
+apple_function_push          = 0x6b6;  /* (screen) pushes a screen */
+apple_function_back          = 0x6b0;  /* Menu's back */
+apple_function_artists       = 0x7a6;  /* Music > Artists, the item's action */
+apple_function_artists_click = 0x7a9;  /* Artists' handler for (3, 0x6f), a click on a row */
+apple_function_artists_2_6f  = 0x7aa;  /* Artists' handler for (2, 0x6f) */
+apple_function_artists_3_10  = 0x7ab;  /* Artists' handler for (3, 0x10) */
+apple_function_audiobooks    = 0x77e;  /* Music > Audiobooks, the item's action */
+
 /* Natives of the screen controller G[0x8a9], the list G[0x8aa] and the browse object G[0x8b9], called with their
  * C object as this. Keys are a phase and a code, the RAINBOS_KEY_ names in rainbos.h: (3, 0x6e) is releasing Menu
  * and (3, 0x6f) releasing Select, a click on a row. Handlers are tagged function IDs.
@@ -301,3 +315,9 @@ site_music_tick      = 0xcaafc;  /* 0xcaae0, the browse object's music tick whil
    holding Menu, has its code-length half-word and first 14 code bytes in the four words from here. Bytecode, not an
    instruction, so not a site. */
 apple_script_hold_menu = 0x1a6a08;
+/* The IDs its bytecode names, ticket 0231: 1.4.1's for 3.1.1's G[0x9ac], member 0xcd and scripts 1868 and 1855,
+   read from script 1972 and the alignment of the script program (docs/research/mini-2g-core-address-map.md). */
+apple_global_hold      = 0x8b8;   /* G[0x8b8], the hold handler's object */
+apple_member_backlight = 0xcb;    /* its member, the backlight toggle 1972 runs */
+apple_function_quiet   = 0x6b8;   /* script 1720, (function): runs it with screen animations off */
+apple_function_home    = 0x6ab;   /* script 1707: unwinds the screen history to the main menu's node */

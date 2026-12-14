@@ -51,6 +51,12 @@ apple_function_artists_click = 0x7a9;  /* Artists' handler for (3, 0x6f), a clic
 apple_function_artists_2_6f  = 0x7aa;  /* Artists' handler for (2, 0x6f) */
 apple_function_artists_3_10  = 0x7ab;  /* Artists' handler for (3, 0x10) */
 apple_function_audiobooks    = 0x77e;  /* Music > Audiobooks, the item's action */
+apple_function_now_playing   = 0x748;  /* opens Now Playing */
+apple_function_time_bar      = 0x75a;  /* Now Playing's Select after the rating: the time bar */
+apple_function_show_notes    = 0x7bf;  /* the podcast show notes' step */
+apple_function_notes_screen  = 0x7c0;  /* the show notes screen's on-enter handler */
+apple_function_notes_select  = 0x7c1;  /* Select on the show notes */
+apple_member_podcast_test    = 0x137;  /* the browse object's member that tests for a playing podcast */
 
 /* Natives of the screen controller G[0x8a9], the list G[0x8aa] and the browse object G[0x8b9], called with their
  * C object as this. Keys are a phase and a code, the RAINBOS_KEY_ names in rainbos.h: (3, 0x6e) is releasing Menu
@@ -308,6 +314,19 @@ site_notes_length    = 0x6eee0;  /* 0x5002's getter: r5 the length's string obje
                                     mov r0, r5 */
 site_notes_text      = 0x6ef88;  /* 0x5004's getter: r7 the description's string object, provider + 0x4c, r4 the
                                     provider; mov r0, r7 */
+/* Script words Lyrics rewrites, ticket 0231, by address: each is bytecode, not an instruction, so none is a site.
+   1.4.1's scripts are 3.1.1's with other IDs (docs/research/mini-2g-core-address-map.md): 0x767's push of script
+   0x75a has its operand at the start of apple_script_rating_done; 0x7c1's podcast test, "3b 08 b9 35 01 37 39", fills
+   apple_script_notes_test and half the next word; 0x7c2's push of the timer's script, "3b 07 c1", spans
+   apple_script_notes_timer and the next word. */
+apple_script_rating_done = 0x1a5108;
+apple_script_notes_test = 0x1a6e68;
+apple_script_notes_test_next = 0x1a6e6c;
+apple_script_notes_timer = 0x1a6ed0;
+apple_script_notes_timer_next = 0x1a6ed4;
+/* A word holding the preferences object, whose + 4 is the audio object, ticket 0231: 3.1.1's 0x103c99a8, read
+   from the 16 literal loads of it whose code maps to 1.4.1's. */
+apple_preferences    = 0x103c9948;
 site_music_tick      = 0xcaafc;  /* 0xcaae0, the browse object's music tick while something plays, about twice a
                                     second on any screen: r4 the browse object; ldrb r0, [r5, #0x91c] */
 
@@ -321,3 +340,8 @@ apple_global_hold      = 0x8b8;   /* G[0x8b8], the hold handler's object */
 apple_member_backlight = 0xcb;    /* its member, the backlight toggle 1972 runs */
 apple_function_quiet   = 0x6b8;   /* script 1720, (function): runs it with screen animations off */
 apple_function_home    = 0x6ab;   /* script 1707: unwinds the screen history to the main menu's node */
+
+/* Fast RAM that nothing writes, ticket 0231: the bottom of 0x40006100 to 0x40008000, which stayed unwritten through
+   boot, the menus and playback in ticket 0228's fill-and-dump (docs/research/mini-2g-core-address-map.md); test
+   probes use it as a mailbox, as on the 4G mono. */
+apple_fast_spare     = 0x40006100;

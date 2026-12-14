@@ -647,6 +647,47 @@ absent, so there is no fix left out (E for the behaviour, V for the code).
 - **Fast RAM.** The fast EQ's passes go over Apple's EQ code at `0x40000334` and `0x400008cc`; nothing else of the
   fixes uses fast RAM. The AAC seek code the audiobook fixes change is copied to fast RAM from the patched image.
 
+## After ticket 0230: the playback extensions' addresses
+
+Ticket 0230 built Gapless, Custom EQ, Crossfeed, Mono Audio and Volume Limit for 1.4.1 and ran their suites in
+rainbow-emu's mini 2G. Marks as above. Crossfeed and Mono Audio name nothing beyond the file calls; Gapless's 18 sites
+were already in `sdk/apple.ld`. The names added, in its "Ticket 0230" block:
+
+| Entry | 3.1.1 | 1.4.1 | Found by | Mark |
+| --- | --- | --- | --- | --- |
+| `apple_preferences`, the preferences object's word | `0x103c99a8` | `0x103c9948` | 16 loads agree | V, E |
+| `apple_eq_filters`, the filter table the model plays | `0x10392e74`, the second table | `0x103925c0`, the first | `0x14ab38` (3.1.1's `0x154074`) | V, E |
+| `apple_eq_filter_count` | `0x103925d8` | `0x103925bc` | the getter after `0x14ab38`; 55 at start-up | V |
+| `apple_eq_filter_table`, the word the loader reads | `0x1041b5b8` | `0x1041ac48` | `0x14ab38` stores it | V, E |
+| `apple_interface` | `0x1041f138` | `0x1041e7b4` | 61 loads agree | V |
+| `apple_codec_hp_cache` | `0x1039052e`, a half-word | `0x14503dc8`, a word | `0x146440`; the driver `0x14503d54` | V, E |
+| `site_codec_write` | `0x16047c` in the WM8975 write | `0x156e5c` in the WM8711 write `0x156e58` | `0x146440`'s call | V, E |
+| `site_reset_all_settings` | `0xbec8c` | `0xb81fc` | masked match, the native's body compared | V, E |
+| `apple_volume_set` | `0xa9d30` | `0xa4008` | masked match, 23 of 25 around | V, E |
+
+- **The EQ table.** `0x14ab38` stores the first table, `0x103925c0`, in the table word and the second, `0x10392e58`,
+  only when `0x1058bc` returns 2. `0x1058bc` (3.1.1's `0x10e9d0`, identical) maps the hardware ID's top half through a
+  jump table: 0 and 1 to 0; 2, 3, 4 and 7 to 1; 5, 6, 8 and 9 to 2. The mini 2G is 7 (Rockbox, R; rainbow-emu's
+  `0x70000`), so it plays the first table, 54 software biquads and the empty record 0, and no codec bass or treble,
+  which the WM8711 lacks (V). In rainbow-emu the word reads `0x103925c0` and the count 55 at the library load (E). The
+  first table is at image `0x317e6c`; the second, the 4G's, at `0x318704`. R & B, filters 40, 41 and 42, is -1.19 dB at
+  1 kHz from the first table against -1.66 dB from the second, with a peak of +7.4 dB.
+- **The WM8711's driver.** 1.4.1 carries copies of 3.1.1's WM8975 functions, `0x1465a4` (3.1.1's `0x14fae0`) and
+  `0x156f10` (`0x160478`), that the mini never calls. Its own headphone function is `0x146440`, mode 2: it stores the
+  raw left input at the half-word `0x10390514` and never compares it, converts the left input alone as 3.1.1 does,
+  `0x3e + 59 v / 121` plus the trim half-word `0x10412a20`, clamped to `0x2f` to `0x7f`, with an input of 0 giving
+  `0x2f`, skips the write when the result equals the word at driver `+0x74`, and otherwise stores it there and writes
+  register `[driver + 0xa]` with `0x180` set through `0x156e58(driver, register, value)`. Bit 8 of register 2 is the
+  WM8711's LRHPBOTH, so the right channel takes the same gain. `0x156e58` sends the two bytes and keeps a shadow at
+  driver `+0x4c + 2 * register` for registers below 10, copying a headphone write with bit 8 set to both shadows (V).
+  The driver is the static object `0x14503d54`, named by literals at `0x1c300`, `0x1e17c` and `0x129ad0`; its
+  `+0xa` and `+0xb` hold 2 and 3, and `+0x74` starts at `0x2f` (E, read at the first codec write). In the codec log,
+  start-up writes register 2 with `0x180` before any volume, then each change of volume is one write, `0x1d8` for the
+  first-boot level 108 (E).
+- **Volume Limit's offsets.** The interface's `+0x18` and `+0x184c`, the preferences' `+0xb48` and the audio object's
+  `+0x2770`, `+0x2774` and `+0x2a8` are 3.1.1's: `0x87ff4`, `0x6d45c`, `0xa4028` and `0xaf0dc` hold 3.1.1's
+  instructions with the same offsets, the ceiling 256 or 216 (V).
+
 ## Appendix: the research notes' addresses on the mini
 
 Every `0x` address of five or six hex digits in the research notes that describe 3.1.1's code, mapped by the same

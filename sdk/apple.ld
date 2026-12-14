@@ -367,9 +367,36 @@ site_balance_hp_left = 0x1464f8; /* 0x146440 has built the R2 value at sp + 4, t
                                     driver in r0 and r4; it is about to load the value and write it; ldrh r2, [sp, #4] */
 apple_wm8711_write   = 0x156e58; /* (driver, register, value) -> 0, or nonzero on an I2C error: sends a 9-bit
                                     register value to the WM8711 and keeps it in the driver's shadow */
-/* Also named by ticket 0230's block; keep one copy of each when both merge. */
+/* Balance and Volume Limit (ticket 0230, below) both use these two. */
 apple_interface      = 0x1041e7b4; /* a word: the interface object, whose + 0x18 is the preferences object and
                                     + 0x184c the ceiling Now Playing's volume bar is drawn to */
 apple_volume_set     = 0xa4008;  /* (audio, level, balance, force): clamps the level to the ceiling and the balance
                                     to 0 to 100 and, if either changed or force is set, stores them and sends the
                                     codec driver the gain, as turning the wheel on Now Playing does */
+
+/* Ticket 0230: playback extensions. Gapless, Custom EQ and Volume Limit, found by 0176's masked matching of the
+   3.1.1 code that names each word or holds each site, the code around it compared by hand, and the values read in
+   rainbow-emu's mini 2G (docs/research/mini-2g-core-address-map.md, "After ticket 0230"). Gapless's
+   apple_preferences is ticket 0231's above, and Volume Limit's apple_interface and apple_volume_set are ticket
+   0232's, at the same addresses. */
+/* Custom EQ, ticket 0073. 0x14ab38 (3.1.1's 0x154074) stores the default table, 0x103925c0, in the table word, and
+   the second, 0x10392e58, only when 0x1058bc returns 2, for hardware ID top halves 5, 6, 8 and 9. The mini 2G is 7,
+   so it plays through the first table: 54 software biquads and the empty record 0, no codec bass or treble, which
+   its WM8711 lacks. 55 records, as on the 4G. */
+apple_eq_filters     = 0x103925c0;
+apple_eq_filter_count = 0x103925bc;
+apple_eq_filter_table = 0x1041ac48;
+/* Volume Limit, ticket 0208. 1.4.1 drives the WM8711 with its own functions: the headphone gain is 0x146440 mode 2,
+   which converts the left input alone as 3.1.1's 0x14fae0 does, 0x3e + 59 v / 121 + trim, skips the write when the
+   result equals the word at driver + 0x74, and writes register [driver + 0xa], 2, with 0x180, so that bit 8,
+   LRHPBOTH, sets the right channel too. 3.1.1's 0x14fae0 and 0x160478 have copies here, 0x1465a4 and 0x156f10, that
+   the mini never runs. The driver is the static object 0x14503d54. The interface, preferences and audio objects
+   hold the ceiling, the bar's copy, the level and the balance at 3.1.1's offsets. */
+apple_codec_hp_cache = 0x14503dc8; /* a word, driver + 0x74: the last headphone register 0x146440 wrote, which it
+                                    does not write again while it equals; 0xffff in its low half matches none */
+site_codec_write     = 0x156e5c; /* the WM8711 register write 0x156e58(driver, register, value) has pushed: r0 the
+                                    codec driver, r1 the register, r2 the 9-bit value it is about to send and keep,
+                                    which a hook may change; on every write; mov r4, r0 */
+site_reset_all_settings = 0xb81fc; /* Settings > Reset All Settings, Reset chosen: 0xb81f8, the native behind it, has
+                                    pushed; r0 the interface object. Next it puts the preferences back to their
+                                    defaults (0xb818c) and copies them to the interface (0xcfbd8); mov r4, r0 */

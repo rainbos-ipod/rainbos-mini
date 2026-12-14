@@ -4,8 +4,8 @@
     python3 core/test_report.py
 
 Builds the core and a firmware area with it, and a testlib disk of eight 2-second WAV tones with RainbOS/hello.txt,
-so the core writes its report. One run on battery plays the album from Songs, pauses it with Play at the press
-that brings the report's tick at 20 s, and resumes it a second later. It records the audio and logs when Apple
+so the core writes its report. One run on battery plays the album from Songs, pauses it with Play at or just after
+the report's tick at 20 s, and resumes it a second later. It records the audio and logs when Apple
 powers the disk on and off.
 
 The 4G's ticket 0077 found the report stopping the player here: the tick's write hung the interface task, so the
@@ -38,8 +38,10 @@ RATE = 44100
 # Apple's disk power switch 0x105e58: its power-on branch and its power-off branch, 3.1.1's 0x10efa0 and 0x10f004.
 POWER_ON = 0x105E8C
 POWER_OFF = 0x105EF0
-# English, then Music, then Songs, then the first song at about 16.8 s. Play is pressed at 20.3 s, the first event
-# after the tick due at 20.1 s, so the press brings the tick and its write; then Play again a second later.
+# English, then Music, then Songs, then the first song at about 16.8 s. Play is pressed at 20.3 s, so the tick due at
+# 20.05 s and its write come with the press or just before it; then Play again a second later. Without the WAV fix
+# (ticket 0228's core) the press is the first event after the tick is due; with it, a playback event at 20.047 s
+# brings the tick 0.25 s before the press, while its write may still hold the interface task.
 SCRIPT = (f"probe-define x 0x40000000 w32\nprobe-at {POWER_ON:#x} x\nprobe-at {POWER_OFF:#x} x\n"
           "wait 12s\npress select\nwait 2s\npress select\nwait 1s\nturn 19\nwait 300ms\npress select\nwait 1s\n"
           "record play.wav\npress select\nwait 3400ms\nlog pause\npress play\nwait 1000ms\nlog resume\npress play\n"
@@ -112,7 +114,7 @@ class ReportDuringPlayback(unittest.TestCase):
 
     def test_the_sample_taken_at_the_press_is_written_without_error(self):
         ticks = [s for s in samples(self.report) if s["event"] == "tick"]
-        self.assertTrue(any(abs(int(s["ms"]) - self.pause * 1000) < 100 for s in ticks), self.report)
+        self.assertTrue(any(-300 < int(s["ms"]) - self.pause * 1000 < 100 for s in ticks), self.report)
         self.assertTrue(all(s["write_errors"] == "0" for s in ticks), self.report)
 
     def test_no_report_powers_the_disk_on_while_the_music_plays(self):

@@ -612,6 +612,41 @@ mini 2G. Marks as above; **E** is checked in rainbow-emu and not yet on a player
   "Safe start" after a safe boot.
 - **USB.** 1.4.1 answers a host with product `0x1205` (E), and the core's unmount notice works as on the 4G (E).
 
+## After ticket 0229: the fixes on the mini
+
+Ticket 0229 ported the 4G core's fixes for Apple's bugs to this core, with the sites and SHA-256s in `core/build.py`.
+Every bug the address map found in 1.4.1's code shows in rainbow-emu's mini 2G on stock 1.4.1, and none was found
+absent, so there is no fix left out (E for the behaviour, V for the code).
+
+- **Shuffle Bug 3.** With Apple's hidden mode `+0x93` set at `0xc99dc`, Shuffle by album and the random state
+  `0x1e3779b1` at `0x104198a8`, stock plays 32 distinct tracks of 40, as 3.1.1 does; the core plays all 40 (E,
+  `core/test_shuffle.py`). The settings object was at `0x11f42f08` on both firmware areas in these runs.
+- **Shuffle Bug 2.** With the seed read, `0x5d0` (3.1.1's `0x72890`, reached through `0x8efa8`), answering 0, stock's
+  shuffled list holds one word from past the list; the core's holds every track once (E).
+- **WAV.** Stock stops each WAV song 1,152 frames short; the core plays all 44,099 frames (E, `core/test_eq.py`).
+  The joins between songs get shorter by that slot, 2,400 to 2,700 frames against stock's 3,500 to 4,000, with one
+  exception on 1-second songs: the first join of a play takes 23,125 frames, 0.52 s, of silence the firmware writes,
+  against stock's 1,817 (E). The decoder runs on without a pause (traced at `0x4d674`), and with 3-second songs the
+  first join is 2,472 frames. It shows only with songs this short; its cause is not found, and the core leaves it. The
+  4G's core shows no such join. The extra event it moves to 20.05 s is why `core/test_report.py` accepts a tick up
+  to 0.3 s before its pause press.
+- **EQ.** 1.4.1 plays its presets through the first of its two filter tables, data `0x103925c0` (image `0x317e6c`),
+  55 software biquads: `0x14ab38` stores it in `0x1041ac48` when the hardware ID maps to 1, as the mini's does, and
+  the 4G's table at `0x10392e58` (image `0x318704`, byte for byte 3.1.1's) only when it maps to 2 (V, ticket 0230's
+  reading). So every preset but Flat runs one to three software stages on the mini, Bass Booster and the Treble
+  presets too, and the gains differ from the 4G's: R & B is +6.74 dB at 100 Hz, Dance +6.28 dB. Stock clips a
+  -6 dBFS 100 Hz tone under both; the core clips nothing and keeps each preset's shape, lowered by its peak, as
+  read from the EQ block at `0x40001190` (E). The fast EQ gives Apple's samples exactly and saves 1.0 to 1.7 million
+  CPU instructions a second (E, `core/test_eq_speed.py`).
+- **Audiobooks.** Stock refuses version 1 books, sets positions early by 0.043% at 44.1 kHz, steps back about 40 s
+  on each reopen, puts chapters late at timescale 44,100, stops at chapter 127, and does not start or stops early a
+  book resumed a minute from its end; the core does none of these (E, `core/test_audiobooks.py`, the 4G's
+  expectations unchanged).
+- **Now Playing list.** Apple's list functions cost 73.45 bytes a track in Shuffle Songs and 77.17 in order; the
+  core's 53.45 and 61.48, as on the 4G (E, `core/test_now_playing_list.py`).
+- **Fast RAM.** The fast EQ's passes go over Apple's EQ code at `0x40000334` and `0x400008cc`; nothing else of the
+  fixes uses fast RAM. The AAC seek code the audiobook fixes change is copied to fast RAM from the patched image.
+
 ## Appendix: the research notes' addresses on the mini
 
 Every `0x` address of five or six hex digits in the research notes that describe 3.1.1's code, mapped by the same

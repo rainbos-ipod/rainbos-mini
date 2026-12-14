@@ -1,0 +1,12 @@
+[package]
+name = "eq-cost"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "GPL-3.0-only"
+
+# Pinned to a committed revision so other agents' work in progress cannot break the build.
+[dependencies]
+rainbow-emu = { git = "file:///Users/michael/code/rainbow-emu", rev = "fb36df5" }
+
+[workspace]

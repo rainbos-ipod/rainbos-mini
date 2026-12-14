@@ -30,6 +30,10 @@ BUILD_EXT = (TOOLS / "build_ext.py", "--model", MODEL, "--firmware", REPO)
 HOME = Path.home()
 STOCK = Path(os.environ.get("RAINBOW_STOCK", HOME / "ipod-research/mini-2g/stock/Firmware-7.2.6.1"))
 EMU = Path(os.environ.get("RAINBOW_EMU", REPO.parent / "rainbow-emu/target/release/rainbow-emu"))
+# rainbow-emu's break_log example, which logs registers and memory at breakpoints (cargo build --release --example
+# break_log in rainbow-emu); test_shuffle.py reads the play lists with it.
+BREAK_LOG = Path(os.environ.get("RAINBOW_BREAK_LOG",
+                                REPO.parent / "rainbow-emu/target/release/examples/break_log"))
 # rainbow-emu's options for this model: the mini 2G, its PP5022, panel and codec, at its default board revision.
 EMU_MODEL = ("--model", "mini2g")
 TESTLIB = TOOLS / "testlib/target/release/testlib"

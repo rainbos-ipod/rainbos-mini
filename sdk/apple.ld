@@ -356,3 +356,20 @@ apple_function_home    = 0x6ab;   /* script 1707: unwinds the screen history to 
    boot, the menus and playback in ticket 0228's fill-and-dump (docs/research/mini-2g-core-address-map.md); test
    probes use it as a mailbox, as on the 4G mono. */
 apple_fast_spare     = 0x40006100;
+
+/* Ticket 0232: Balance. 1.4.1's headphone gain, the codec driver's mode 2, is 0x146440(driver, 2, left, right): it
+   turns the left input alone into a register value, 0x2f for 0 or else 0x3e + 59 v / 121 plus the trim half-word
+   0x10412a20, clamped to 0x2f to 0x7f; returns if that equals driver + 0x74; else keeps it there and writes it to
+   register [driver + 0xa], R2, with 0x180, the WM8711's LRHPBOTH and zero-cross bits, so both ears get the left
+   input's gain and the right input goes unused. Apple's own balance, 0x43580's split, is always 50: the wheel's
+   0xc7588 passes 50 at every step. Balance's hook sees the value about to go to R2 and writes R3 itself first. */
+site_balance_hp_left = 0x1464f8; /* 0x146440 has built the R2 value at sp + 4, the register number in r1 and the
+                                    driver in r0 and r4; it is about to load the value and write it; ldrh r2, [sp, #4] */
+apple_wm8711_write   = 0x156e58; /* (driver, register, value) -> 0, or nonzero on an I2C error: sends a 9-bit
+                                    register value to the WM8711 and keeps it in the driver's shadow */
+/* Also named by ticket 0230's block; keep one copy of each when both merge. */
+apple_interface      = 0x1041e7b4; /* a word: the interface object, whose + 0x18 is the preferences object and
+                                    + 0x184c the ceiling Now Playing's volume bar is drawn to */
+apple_volume_set     = 0xa4008;  /* (audio, level, balance, force): clamps the level to the ceiling and the balance
+                                    to 0 to 100 and, if either changed or force is set, stores them and sends the
+                                    codec driver the gain, as turning the wheel on Now Playing does */
